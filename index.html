@@ -1,0 +1,888 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>GZW // OPERATOR NETWORK — CLASSIFIED</title>
+
+<!--
+=================================================================
+  EDIT EVERYTHING IN THIS CONFIG BLOCK — IT'S THE ONLY PART
+  YOU NEED TO TOUCH. Scroll down past </script> for hosting notes.
+=================================================================
+-->
+<script>
+const CONFIG = {
+  operatorName: "TOM",                     // <-- your brother's name / callsign (CAPS looks best)
+  voucherValue: "£25",                     // <-- the value shown on the reveal
+  voucherCode:  "MFXE8-Y6F3Q-H6F4R",       // <-- PASTE THE REAL STEAM CODE HERE
+  redeemUrl:    "https://store.steampowered.com/account/redeemwalletcode",
+  // The personal birthday message on the final screen. Keep it short or long.
+  personalMessage:
+    "Happy Birthday, Tom. You've survived another year on Lamang. Recovered intel below — " +
+    "go and shoot some bots. Operators Ezra and Arthur have you covered.",
+  signOff: "— FROM YOUR HANDLER, ADAM"
+};
+</script>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Black+Ops+One&family=Rajdhani:wght@400;500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+
+<style>
+:root{
+  --bg:#070a07;
+  --bg2:#0d110c;
+  --panel:rgba(18,24,16,.74);
+  --panel-solid:#101510;
+  --line:rgba(150,170,110,.22);
+  --line-strong:rgba(170,190,120,.4);
+  --text:#d9e2cd;
+  --muted:#7f8c70;
+  --accent:#b6ff45;          /* default NV-green terminal glow; faction recolors this */
+  --accent-dim:rgba(182,255,69,.16);
+  --danger:#ff4d4d;
+  --ok:#9dff5a;
+}
+
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  background:
+    radial-gradient(120% 90% at 50% -10%, rgba(120,160,70,.10), transparent 60%),
+    radial-gradient(100% 80% at 50% 120%, rgba(60,90,40,.12), transparent 55%),
+    var(--bg);
+  color:var(--text);
+  font-family:'Rajdhani',sans-serif;
+  font-weight:500;
+  min-height:100%;
+  overflow-x:hidden;
+  letter-spacing:.02em;
+  -webkit-font-smoothing:antialiased;
+}
+
+/* ---- atmosphere: grid + scanlines + grain + radar sweep ---- */
+.fx{position:fixed;inset:0;pointer-events:none;z-index:0}
+.fx.grid{
+  background-image:
+    linear-gradient(var(--line) 1px,transparent 1px),
+    linear-gradient(90deg,var(--line) 1px,transparent 1px);
+  background-size:46px 46px;
+  mask-image:radial-gradient(120% 100% at 50% 30%,#000 30%,transparent 85%);
+  opacity:.5;
+}
+.fx.scan{
+  background:repeating-linear-gradient(0deg,rgba(0,0,0,0) 0 2px,rgba(0,0,0,.22) 2px 4px);
+  mix-blend-mode:multiply;opacity:.55;
+}
+.fx.sweep::before{
+  content:"";position:absolute;left:50%;top:50%;width:160vmax;height:160vmax;
+  transform:translate(-50%,-50%);
+  background:conic-gradient(from 0deg, var(--accent-dim), transparent 22%, transparent 100%);
+  border-radius:50%;opacity:.30;animation:sweep 9s linear infinite;filter:blur(2px);
+}
+@keyframes sweep{to{transform:translate(-50%,-50%) rotate(360deg)}}
+.fx.vig{box-shadow:inset 0 0 220px 60px rgba(0,0,0,.85)}
+
+/* ---- top status bar ---- */
+.topbar{
+  position:fixed;top:0;left:0;right:0;z-index:5;
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:10px 16px;font-family:'Share Tech Mono',monospace;font-size:11px;
+  color:var(--muted);border-bottom:1px solid var(--line);
+  background:linear-gradient(180deg,rgba(8,11,8,.9),rgba(8,11,8,.4));
+  backdrop-filter:blur(3px);
+}
+.topbar .dot{width:7px;height:7px;border-radius:50%;background:var(--accent);
+  box-shadow:0 0 10px var(--accent);display:inline-block;animation:blink 1.6s infinite}
+@keyframes blink{50%{opacity:.25}}
+.topbar b{color:var(--accent);font-weight:400}
+.tb-left{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.tb-right{display:flex;align-items:center;gap:14px}
+#sound{cursor:pointer;color:var(--muted);background:none;border:1px solid var(--line);
+  border-radius:3px;padding:3px 8px;font-family:inherit;font-size:11px}
+#sound:hover{color:var(--accent);border-color:var(--line-strong)}
+
+/* ---- phase tracker ---- */
+.phases{
+  position:fixed;bottom:0;left:0;right:0;z-index:5;
+  display:flex;gap:6px;padding:12px 16px 16px;
+  background:linear-gradient(0deg,rgba(8,11,8,.92),transparent);
+  font-family:'Share Tech Mono',monospace;font-size:10px;
+}
+.phases .seg{flex:1;height:4px;background:rgba(120,140,90,.18);border-radius:2px;overflow:hidden;position:relative}
+.phases .seg.done{background:var(--accent);box-shadow:0 0 8px var(--accent)}
+.phases .seg.now::after{content:"";position:absolute;inset:0;background:var(--accent);
+  box-shadow:0 0 8px var(--accent);animation:pulsebar 1.2s ease-in-out infinite}
+@keyframes pulsebar{0%,100%{opacity:.35}50%{opacity:1}}
+
+/* ---- stage container ---- */
+.stage{
+  position:relative;z-index:2;min-height:100dvh;
+  display:flex;align-items:center;justify-content:center;
+  padding:64px 18px 80px;
+}
+.screen{display:none;width:100%;max-width:680px}
+.screen.active{display:block;animation:enter .55s cubic-bezier(.2,.7,.2,1) both}
+@keyframes enter{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+
+/* ---- bracketed HUD panel ---- */
+.panel{
+  position:relative;background:var(--panel);border:1px solid var(--line-strong);
+  padding:30px 26px;backdrop-filter:blur(4px);
+}
+.panel::before,.panel::after{content:"";position:absolute;width:18px;height:18px;border:2px solid var(--accent)}
+.panel::before{top:-2px;left:-2px;border-right:none;border-bottom:none}
+.panel::after{bottom:-2px;right:-2px;border-left:none;border-top:none}
+.corner{position:absolute;width:18px;height:18px;border:2px solid var(--accent)}
+.corner.tr{top:-2px;right:-2px;border-left:none;border-bottom:none}
+.corner.bl{bottom:-2px;left:-2px;border-right:none;border-top:none}
+
+.eyebrow{font-family:'Share Tech Mono',monospace;font-size:11px;letter-spacing:.32em;
+  color:var(--accent);text-transform:uppercase;margin-bottom:14px;opacity:.9}
+.eyebrow .pip{margin-right:8px}
+
+h1{font-family:'Black Ops One',sans-serif;font-weight:400;line-height:.98;
+  letter-spacing:.01em;margin-bottom:10px;text-transform:uppercase}
+.t-xl{font-size:clamp(34px,8vw,58px)}
+.t-lg{font-size:clamp(26px,6vw,40px)}
+.lede{color:var(--muted);font-size:16px;line-height:1.5;margin-bottom:6px}
+.term{font-family:'Share Tech Mono',monospace;font-size:13.5px;line-height:1.85;
+  color:var(--text);min-height:200px;white-space:pre-wrap;word-break:break-word}
+.term .g{color:var(--accent)}
+.term .d{color:var(--danger)}
+.term .m{color:var(--muted)}
+.cursor{display:inline-block;width:9px;height:16px;background:var(--accent);
+  vertical-align:-2px;animation:blink .9s steps(1) infinite;box-shadow:0 0 8px var(--accent)}
+
+/* ---- buttons ---- */
+.actions{margin-top:24px;display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.btn{
+  appearance:none;cursor:pointer;display:inline-block;text-decoration:none;
+  font-family:'Rajdhani',sans-serif;font-weight:700;
+  letter-spacing:.16em;text-transform:uppercase;font-size:15px;
+  color:#06120a;background:var(--accent);border:none;
+  padding:14px 26px;clip-path:polygon(0 0,100% 0,100% 70%,calc(100% - 14px) 100%,0 100%);
+  box-shadow:0 0 0 1px var(--accent), 0 0 18px var(--accent-dim);
+  transition:transform .12s ease, box-shadow .2s ease, filter .2s ease;
+}
+.btn:hover{filter:brightness(1.08);box-shadow:0 0 0 1px var(--accent),0 0 30px var(--accent)}
+.btn:active{transform:translateY(1px) scale(.99)}
+.btn.ghost{background:transparent;color:var(--accent);border:1px solid var(--line-strong);
+  clip-path:none;box-shadow:none;font-weight:600}
+.btn.ghost:hover{border-color:var(--accent);box-shadow:0 0 16px var(--accent-dim)}
+.btn[disabled]{opacity:.32;cursor:not-allowed;filter:grayscale(.6)}
+.hint{font-family:'Share Tech Mono',monospace;font-size:11px;color:var(--muted)}
+
+/* ---- faction cards ---- */
+.factions{display:grid;grid-template-columns:1fr;gap:12px;margin-top:6px}
+@media(min-width:560px){.factions{grid-template-columns:repeat(3,1fr)}}
+.fac{
+  cursor:pointer;text-align:left;background:rgba(12,17,11,.6);
+  border:1px solid var(--line);padding:16px 14px;position:relative;
+  transition:border-color .2s,transform .15s,background .2s;overflow:hidden;
+}
+.fac:hover{transform:translateY(-3px);border-color:var(--fc)}
+.fac .tag{font-family:'Share Tech Mono',monospace;font-size:10px;letter-spacing:.2em;color:var(--fc)}
+.fac h3{font-family:'Black Ops One',sans-serif;font-weight:400;font-size:18px;margin:8px 0 6px;color:#eef2e6}
+.fac p{font-size:13px;line-height:1.4;color:var(--muted)}
+.fac .bar{position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--fc);box-shadow:0 0 12px var(--fc)}
+.fac[data-fc="lri"]{--fc:#3fe0c4}
+.fac[data-fc="mss"]{--fc:#f0b429}
+.fac[data-fc="csi"]{--fc:#ff4d4d}
+
+/* ---- secure (hold) objective ---- */
+.objwrap{margin-top:18px}
+.meter{height:18px;border:1px solid var(--line-strong);background:rgba(0,0,0,.4);
+  position:relative;overflow:hidden;margin:14px 0}
+.meter i{display:block;height:100%;width:0%;background:var(--accent);
+  box-shadow:0 0 14px var(--accent);transition:width .05s linear}
+.meter span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  font-family:'Share Tech Mono',monospace;font-size:11px;color:#06120a;font-weight:700;mix-blend-mode:difference}
+.hold{
+  width:100%;text-align:center;user-select:none;touch-action:none;
+  font-family:'Rajdhani';font-weight:700;letter-spacing:.18em;text-transform:uppercase;
+  font-size:18px;color:var(--accent);background:rgba(12,17,11,.6);
+  border:1px dashed var(--line-strong);padding:26px;cursor:pointer;
+  transition:background .15s, border-color .15s;
+}
+.hold.holding{background:var(--accent-dim);border-color:var(--accent)}
+.hold.done{color:var(--ok);border-style:solid;border-color:var(--ok);cursor:default}
+
+/* ---- extraction grid ---- */
+.lzmap{position:relative;margin:16px 0;border:1px solid var(--line-strong);
+  background:
+    linear-gradient(rgba(150,170,110,.12) 1px,transparent 1px) 0 0/40px 40px,
+    linear-gradient(90deg,rgba(150,170,110,.12) 1px,transparent 1px) 0 0/40px 40px,
+    radial-gradient(circle at 30% 70%, rgba(80,120,50,.25), transparent 40%),
+    #0a0f09;
+  height:240px;overflow:hidden}
+.lz{position:absolute;width:46px;height:46px;transform:translate(-50%,-50%);
+  border:1px solid var(--accent);border-radius:50%;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;color:var(--accent);
+  font-family:'Share Tech Mono';font-size:11px;background:rgba(0,0,0,.3);
+  transition:transform .15s, background .15s;animation:lzpulse 2.2s ease-in-out infinite}
+.lz::after{content:"";position:absolute;inset:-8px;border:1px solid var(--accent);border-radius:50%;opacity:.4;animation:lzpulse 2.2s ease-in-out infinite}
+.lz:hover{transform:translate(-50%,-50%) scale(1.12);background:var(--accent-dim)}
+.lz.sel{background:var(--accent);color:#06120a;font-weight:700;animation:none}
+@keyframes lzpulse{0%,100%{opacity:1}50%{opacity:.55}}
+.heli{position:absolute;font-size:26px;top:-40px;left:50%;transform:translateX(-50%);
+  opacity:0;transition:opacity .4s}
+.scanline-h{position:absolute;left:0;right:0;height:2px;background:var(--accent);
+  box-shadow:0 0 10px var(--accent);top:0;opacity:.6;animation:scanH 3.5s linear infinite}
+@keyframes scanH{0%{top:0}100%{top:100%}}
+
+/* ---- engage hostiles (firefight) ---- */
+.enghud{display:flex;align-items:center;justify-content:space-between;margin:14px 0 6px;
+  font-family:'Share Tech Mono',monospace;font-size:12px;letter-spacing:.16em;color:var(--muted)}
+.enghud b{font-family:'Black Ops One',sans-serif;font-weight:400;font-size:20px;color:var(--danger);
+  text-shadow:0 0 12px rgba(255,77,77,.35);transition:transform .12s}
+.enghud b.bump{transform:scale(1.25)}
+.arena{position:relative;margin:6px 0 4px;border:1px solid var(--line-strong);overflow:hidden;
+  height:330px;cursor:crosshair;touch-action:manipulation;
+  background:
+    linear-gradient(rgba(150,170,110,.10) 1px,transparent 1px) 0 0/40px 40px,
+    linear-gradient(90deg,rgba(150,170,110,.10) 1px,transparent 1px) 0 0/40px 40px,
+    radial-gradient(circle at 70% 30%, rgba(80,120,50,.22), transparent 45%),
+    radial-gradient(circle at 25% 80%, rgba(60,90,40,.25), transparent 45%),
+    #090d08;}
+.arena.live::after{content:"⦿ WEAPONS FREE";position:absolute;top:8px;left:10px;
+  font-family:'Share Tech Mono';font-size:10px;letter-spacing:.2em;color:var(--danger);opacity:.8;animation:blink 1s infinite}
+.hostile{position:absolute;width:54px;height:62px;transform:translate(-50%,-50%);
+  background:transparent;border:none;padding:0;cursor:crosshair;color:var(--danger);
+  filter:drop-shadow(0 0 6px rgba(255,77,77,.55));animation:popin .16s ease-out both;will-change:transform,opacity}
+.hostile svg{width:100%;height:100%;display:block;position:relative;z-index:1}
+.hostile::before{content:"";position:absolute;inset:-9px;border:1.5px dashed var(--danger);
+  border-radius:50%;opacity:.65;animation:lock 1.4s linear infinite}
+.hostile:hover{transform:translate(-50%,-50%) scale(1.06)}
+.hostile.down{pointer-events:none;color:var(--muted);
+  animation:downfall .42s cubic-bezier(.3,.7,.3,1) forwards}
+.hostile.down::before{display:none}
+.hostile.escape{pointer-events:none;animation:escape .25s ease-in forwards}
+@keyframes popin{from{opacity:0;transform:translate(-50%,-50%) scale(.55)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+@keyframes lock{to{transform:rotate(360deg)}}
+@keyframes downfall{to{opacity:0;transform:translate(-50%,-30%) rotate(28deg) scale(.85)}}
+@keyframes escape{to{opacity:0;transform:translate(-50%,-50%) scale(.6)}}
+.hitmark{position:absolute;width:26px;height:26px;transform:translate(-50%,-50%) rotate(45deg);
+  pointer-events:none;animation:hm .35s ease-out forwards}
+.hitmark::before,.hitmark::after{content:"";position:absolute;background:#fff;box-shadow:0 0 6px #fff}
+.hitmark::before{left:50%;top:0;width:2px;height:100%;transform:translateX(-50%)}
+.hitmark::after{top:50%;left:0;height:2px;width:100%;transform:translateY(-50%)}
+@keyframes hm{from{opacity:1;transform:translate(-50%,-50%) rotate(45deg) scale(.4)}to{opacity:0;transform:translate(-50%,-50%) rotate(45deg) scale(1.3)}}
+.dmgflash{position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle,transparent 55%,rgba(255,50,50,.45));opacity:0;transition:opacity .05s}
+.dmgflash.on{opacity:1;transition:none}
+
+/* ---- reveal ---- */
+.flares{position:fixed;inset:0;pointer-events:none;z-index:3;overflow:hidden}
+.flare{position:absolute;top:-10px;width:3px;height:14px;background:var(--accent);
+  box-shadow:0 0 8px var(--accent);opacity:.9;animation:fall linear forwards}
+@keyframes fall{to{transform:translateY(108vh) rotate(140deg);opacity:0}}
+.code{
+  margin:16px 0;border:1px solid var(--accent);background:rgba(0,0,0,.45);
+  padding:18px;text-align:center;position:relative;
+}
+.code .lbl{font-family:'Share Tech Mono';font-size:10px;letter-spacing:.3em;color:var(--muted)}
+.code .val{font-family:'Share Tech Mono';font-size:clamp(18px,5vw,26px);color:var(--accent);
+  letter-spacing:.12em;margin:8px 0;word-break:break-all;text-shadow:0 0 12px var(--accent-dim)}
+.value-badge{display:inline-block;font-family:'Black Ops One';font-size:30px;color:var(--accent);
+  text-shadow:0 0 18px var(--accent-dim);margin:4px 0 2px}
+.msg{color:var(--text);font-size:16px;line-height:1.55;margin:14px 0 4px;border-left:2px solid var(--accent);padding-left:14px}
+.signoff{color:var(--muted);font-family:'Share Tech Mono';font-size:12px;margin-top:10px}
+
+.glitch{position:relative}
+.glitch::before,.glitch::after{content:attr(data-t);position:absolute;left:0;top:0;width:100%;overflow:hidden}
+.glitch::before{color:#ff4d6a;clip-path:inset(0 0 55% 0);animation:gl 2.6s infinite linear alternate}
+.glitch::after{color:#3fe0c4;clip-path:inset(55% 0 0 0);animation:gl 3.1s infinite linear alternate-reverse}
+@keyframes gl{0%{transform:translate(0)}20%{transform:translate(-2px,1px)}40%{transform:translate(2px,-1px)}60%{transform:translate(-1px,0)}100%{transform:translate(1px,1px)}}
+
+.copied{color:var(--ok);font-family:'Share Tech Mono';font-size:12px;opacity:0;transition:opacity .2s}
+.copied.show{opacity:1}
+small.disclaim{display:block;margin-top:18px;color:var(--muted);font-family:'Share Tech Mono';font-size:10.5px;line-height:1.5}
+
+@media(max-width:520px){
+  #coords{display:none}
+  .topbar{font-size:10px}
+  .tb-left{white-space:normal}
+  .panel{padding:24px 18px}
+  .stage{padding:60px 12px 86px}
+}
+</style>
+</head>
+<body>
+
+<div class="fx grid"></div>
+<div class="fx sweep"></div>
+<div class="fx scan"></div>
+<div class="fx vig"></div>
+
+<header class="topbar">
+  <div class="tb-left"><span class="dot"></span> GZW // OPERATOR NETWORK — <b>SECURE CHANNEL</b></div>
+  <div class="tb-right">
+    <span id="coords">LAT 04.21N · LON 102.5E</span>
+    <button id="sound">SND: OFF</button>
+  </div>
+</header>
+
+<main class="stage">
+
+  <!-- 0 :: BOOT -->
+  <section class="screen active" id="s0">
+    <div class="panel">
+      <span class="corner tr"></span><span class="corner bl"></span>
+      <div class="eyebrow"><span class="pip">▰</span>ENCRYPTED TERMINAL · LAMANG AO</div>
+      <div class="term" id="bootlog"></div>
+      <div class="actions" id="bootActions" style="display:none">
+        <button class="btn" data-go="1">▶ AUTHENTICATE</button>
+        <span class="hint">priority transmission queued</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- 1 :: CONTRACT -->
+  <section class="screen" id="s1">
+    <div class="panel">
+      <span class="corner tr"></span><span class="corner bl"></span>
+      <div class="eyebrow">PRIORITY CONTRACT · EYES ONLY</div>
+      <h1 class="t-lg">OPERATOR <span id="opname">BROTHER</span></h1>
+      <p class="lede">Identity confirmed. A handler has flagged a time-sensitive package on Lamang Island — recovered from the wreckage after the Event. Classification: <span style="color:var(--accent)">HIGH VALUE</span>.</p>
+      <p class="lede">The contents are yours on extraction. Accept the contract to proceed.</p>
+      <div class="actions">
+        <button class="btn" data-go="2">✓ ACCEPT CONTRACT</button>
+        <span class="hint">decline option redacted</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2 :: FACTION -->
+  <section class="screen" id="s2">
+    <div class="panel">
+      <span class="corner tr"></span><span class="corner bl"></span>
+      <div class="eyebrow">SELECT YOUR PMC · LAMANG ISLAND</div>
+      <h1 class="t-lg">PICK A FACTION</h1>
+      <p class="lede">Three Private Military Companies operate on the island. Choose your colours, Operator.</p>
+      <div class="factions">
+        <button class="fac" data-fc="lri" data-color="#3fe0c4">
+          <span class="bar"></span><span class="tag">LRI</span>
+          <h3>Lamang Recovery Initiative</h3>
+          <p>Billionaire-funded, calls itself the good guys. Survivor recovery &amp; clean-up. NE base.</p>
+        </button>
+        <button class="fac" data-fc="mss" data-color="#f0b429">
+          <span class="bar"></span><span class="tag">MSS</span>
+          <h3>Mithras Security Systems</h3>
+          <p>Soldier-run mercenaries. Roman-Legion code: spoils split by skill. Southern base.</p>
+        </button>
+        <button class="fac" data-fc="csi" data-color="#ff4d4d">
+          <span class="bar"></span><span class="tag">CSI</span>
+          <h3>Crimson Shield International</h3>
+          <p>Reckless, takes all comers, morally flexible. NW base. Don't ask about the contracts.</p>
+        </button>
+      </div>
+      <div class="actions">
+        <span class="hint" id="facHint">awaiting selection…</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3 :: BRIEFING -->
+  <section class="screen" id="s3">
+    <div class="panel">
+      <span class="corner tr"></span><span class="corner bl"></span>
+      <div class="eyebrow" id="brEyebrow">MISSION BRIEFING</div>
+      <h1 class="t-lg">OP: DEAD DROP</h1>
+      <div class="term" id="brieflog"></div>
+      <div class="actions" id="briefActions" style="display:none">
+        <button class="btn" data-go="4">▶ DEPLOY TO LAMANG</button>
+        <span class="hint">extraction window closing</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4 :: ENGAGE HOSTILES -->
+  <section class="screen" id="s4">
+    <div class="panel">
+      <span class="corner tr"></span><span class="corner bl"></span>
+      <div class="eyebrow" style="color:var(--danger)">▰ OBJECTIVE 01 · CONTACT — ENGAGE HOSTILES</div>
+      <h1 class="t-lg">CONTACT!</h1>
+      <p class="lede">Hostiles are dug in between you and the dead drop. Tap every contact to neutralise it — clear the area to push through.</p>
+      <div class="enghud">
+        <span>⦿ HOSTILES NEUTRALISED</span>
+        <b id="killReadout">0 / 8</b>
+      </div>
+      <div class="arena" id="arena">
+        <div class="scanline-h"></div>
+        <div class="dmgflash" id="dmgflash"></div>
+      </div>
+      <div class="actions" id="engStartActions">
+        <button class="btn" id="engStartBtn">▶ WEAPONS FREE</button>
+        <span class="hint">contacts won't wait — tap fast</span>
+      </div>
+      <div class="actions" id="engActions" style="display:none">
+        <button class="btn" data-go="5">▶ PUSH TO THE DROP</button>
+        <span class="hint" id="engStat" style="color:var(--ok)">area clear ✓</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5 :: SECURE PACKAGE -->
+  <section class="screen" id="s5">
+    <div class="panel">
+      <span class="corner tr"></span><span class="corner bl"></span>
+      <div class="eyebrow">OBJECTIVE 02 · SECURE THE PACKAGE</div>
+      <h1 class="t-lg">CRATE LOCATED</h1>
+      <p class="lede">You've reached the dead drop. The crate is sealed and locked. Hold to breach and decrypt the contents.</p>
+      <div class="objwrap">
+        <div class="meter"><i id="secureFill"></i><span id="securePct">0%</span></div>
+        <div class="hold" id="holdBtn">⊕ HOLD TO SECURE</div>
+      </div>
+      <div class="actions" id="secureActions" style="display:none">
+        <button class="btn" data-go="6">▶ PROCEED TO EXTRACTION</button>
+        <span class="hint" style="color:var(--ok)">package secured ✓</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6 :: EXTRACTION -->
+  <section class="screen" id="s6">
+    <div class="panel">
+      <span class="corner tr"></span><span class="corner bl"></span>
+      <div class="eyebrow">OBJECTIVE 03 · CALL EXTRACTION</div>
+      <h1 class="t-lg">SELECT LZ</h1>
+      <p class="lede" id="lzText">Tap a landing zone to signal the bird. Pick fast — you're not the only one on the island.</p>
+      <div class="lzmap" id="lzmap">
+        <div class="scanline-h"></div>
+        <div class="heli" id="heli">🚁</div>
+        <div class="lz" style="left:24%;top:32%" data-lz="ALPHA">LZ&nbsp;A</div>
+        <div class="lz" style="left:72%;top:26%" data-lz="BRAVO">LZ&nbsp;B</div>
+        <div class="lz" style="left:40%;top:72%" data-lz="CHARLIE">LZ&nbsp;C</div>
+        <div class="lz" style="left:80%;top:74%" data-lz="DELTA">LZ&nbsp;D</div>
+      </div>
+      <div class="actions" id="exActions"><span class="hint" id="exHint">awaiting LZ selection…</span></div>
+    </div>
+  </section>
+
+  <!-- 7 :: REVEAL -->
+  <section class="screen" id="s7">
+    <div class="panel">
+      <span class="corner tr"></span><span class="corner bl"></span>
+      <div class="eyebrow" style="color:var(--ok)">▰ EXTRACTION SUCCESSFUL · PACKAGE SECURED</div>
+      <h1 class="t-xl glitch" id="revealTitle" data-t="PACKAGE">PACKAGE</h1>
+      <p class="lede">Operator <b id="opname2" style="color:var(--accent)">BROTHER</b>, you extracted clean. Decrypting recovered intel…</p>
+
+      <div class="value-badge" id="valueBadge">£30</div>
+      <div class="code">
+        <div class="lbl">RECOVERED — STEAM WALLET CODE</div>
+        <div class="val" id="codeVal">XXXXX-XXXXX-XXXXX</div>
+        <div class="actions" style="justify-content:center">
+          <button class="btn ghost" id="copyBtn">⧉ COPY CODE</button>
+          <a class="btn" id="redeemBtn" target="_blank" rel="noopener">▶ REDEEM ON STEAM</a>
+        </div>
+        <div class="copied" id="copied">copied to clipboard ✓</div>
+      </div>
+
+      <p class="msg" id="msg"></p>
+      <p class="signoff" id="signoff"></p>
+
+      <div class="actions">
+        <button class="btn ghost" data-go="0">↺ REPLAY OP</button>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<nav class="phases" id="phases"></nav>
+
+<div class="flares" id="flares"></div>
+
+<script>
+/* ---------------------------------------------------------------
+   STATE MACHINE
+--------------------------------------------------------------- */
+const screens = [...document.querySelectorAll('.screen')];
+const PHASE_LABELS = ['CONTRACT','FACTION','BRIEFING','CONTACT','SECURE','EXTRACT','COMPLETE'];
+let current = 0;
+let faction = null;
+
+// build phase tracker (6 mission phases; screen 0 = pre-op boot)
+const phasesEl = document.getElementById('phases');
+PHASE_LABELS.forEach(()=> {
+  const s = document.createElement('div'); s.className='seg'; phasesEl.appendChild(s);
+});
+function paintPhases(){
+  const segs = [...phasesEl.children];
+  const idx = current - 1; // screen 1 -> phase 0
+  segs.forEach((s,i)=>{
+    s.className = 'seg' + (i < idx ? ' done' : i === idx ? ' now' : '');
+  });
+}
+
+function go(n){
+  n = +n;
+  screens[current].classList.remove('active');
+  current = n;
+  screens[current].classList.add('active');
+  window.scrollTo(0,0);
+  paintPhases();
+  beep(n===7 ? 880 : 440, .05, .04);
+  if(n===3) runBriefing();
+  if(n===4) runEngage();
+  if(n===7) doReveal();
+  if(n===0){ resetOp(); }
+}
+
+document.body.addEventListener('click', e=>{
+  const b = e.target.closest('[data-go]');
+  if(b) go(b.dataset.go);
+});
+
+/* ---------------------------------------------------------------
+   AUDIO — tiny synth beeps, no external files (GitHub-friendly)
+--------------------------------------------------------------- */
+let actx=null, soundOn=false;
+const soundBtn=document.getElementById('sound');
+soundBtn.addEventListener('click',()=>{
+  soundOn=!soundOn;
+  soundBtn.textContent = 'SND: ' + (soundOn?'ON':'OFF');
+  if(soundOn){ ensureCtx(); beep(660,.06,.05); }
+});
+function ensureCtx(){ if(!actx){ try{actx=new (window.AudioContext||window.webkitAudioContext)();}catch(e){} } if(actx&&actx.state==='suspended') actx.resume(); }
+function beep(freq=440,dur=.05,vol=.04,type='square'){
+  if(!soundOn) return; ensureCtx(); if(!actx) return;
+  const o=actx.createOscillator(), g=actx.createGain();
+  o.type=type; o.frequency.value=freq;
+  g.gain.setValueAtTime(vol,actx.currentTime);
+  g.gain.exponentialRampToValueAtTime(.0001,actx.currentTime+dur);
+  o.connect(g).connect(actx.destination); o.start(); o.stop(actx.currentTime+dur);
+}
+
+/* ---------------------------------------------------------------
+   TYPEWRITER
+--------------------------------------------------------------- */
+function typeLines(el, lines, done){
+  el.innerHTML='';
+  const cur=document.createElement('span'); cur.className='cursor';
+  el.appendChild(cur);                                  // cursor must be in the DOM first
+  const token = (el._typeToken = (el._typeToken||0) + 1); // invalidates any earlier run
+  let li=0;
+  (function nextLine(){
+    if(el._typeToken !== token) return;                 // a newer run started — abort
+    if(li>=lines.length){ if(done) done(); return; }
+    const {t,cls,delay=0} = lines[li];
+    const span=document.createElement('span'); if(cls) span.className=cls;
+    el.insertBefore(span, cur);
+    let ci=0;
+    (function typeChar(){
+      if(el._typeToken !== token) return;               // aborted
+      if(ci<t.length){ span.textContent+=t[ci++]; if(t[ci-1].trim()) beep(1200,.008,.012,'sine'); setTimeout(typeChar, 12+Math.random()*22); }
+      else { el.insertBefore(document.createTextNode('\n'), cur); li++; setTimeout(nextLine, 180+delay); }
+    })();
+  })();
+}
+
+/* ---------------------------------------------------------------
+   SCREEN 0 — BOOT
+--------------------------------------------------------------- */
+function runBoot(){
+  const log=document.getElementById('bootlog');
+  const act=document.getElementById('bootActions');
+  act.style.display='none';
+  typeLines(log,[
+    {t:'> establishing secure uplink ...........', cls:'m'},
+    {t:'> handshake OK   [AES-256]', cls:'g'},
+    {t:'> routing through Lamang relay .........', cls:'m'},
+    {t:'> WARNING: hostile factions detected in AO', cls:'d', delay:120},
+    {t:'> incoming PRIORITY transmission for:', cls:'m'},
+    {t:'> OPERATOR "'+ CONFIG.operatorName +'"', cls:'g', delay:160},
+    {t:'> awaiting authentication_', cls:'m'},
+  ], ()=>{ act.style.display='flex'; });
+}
+
+/* ---------------------------------------------------------------
+   SCREEN 2 — FACTION SELECT
+--------------------------------------------------------------- */
+document.querySelectorAll('.fac').forEach(card=>{
+  card.addEventListener('click',()=>{
+    faction = card.dataset.fc;
+    const color = card.dataset.color;
+    document.documentElement.style.setProperty('--accent', color);
+    document.documentElement.style.setProperty('--accent-dim', hexA(color,.18));
+    document.querySelectorAll('.fac').forEach(c=>c.style.outline='none');
+    card.style.outline = '1px solid '+color;
+    document.getElementById('facHint').textContent = 'enlisted with '+card.querySelector('.tag').textContent+' — stand by…';
+    beep(520,.06,.05);
+    setTimeout(()=>go(3), 650);
+  });
+});
+
+/* ---------------------------------------------------------------
+   SCREEN 3 — BRIEFING
+--------------------------------------------------------------- */
+function runBriefing(){
+  const log=document.getElementById('brieflog');
+  const act=document.getElementById('briefActions');
+  const facName = {lri:'Lamang Recovery Initiative',mss:'Mithras Security Systems',csi:'Crimson Shield International'}[faction] || 'UNAFFILIATED';
+  document.getElementById('brEyebrow').textContent = 'MISSION BRIEFING · '+ (faction?faction.toUpperCase():'PMC');
+  act.style.display='none';
+  typeLines(log,[
+    {t:'PMC ........... '+facName, cls:'g'},
+    {t:'AO ............ Lamang Island (42 km²)', cls:'m'},
+    {t:'FIRETEAM ...... OPR. EZRA · OPR. ARTHUR (overwatch)', cls:'g'},
+    {t:'OBJECTIVE ..... recover the high-value package', cls:''},
+    {t:'THREAT ........ Naga Pirates + rival PMCs in sector', cls:'d', delay:80},
+    {t:'PAYLOAD ....... CLASSIFIED — birthday-grade', cls:'g', delay:120},
+    {t:'EXTRACTION .... single window. Do NOT die with the loot.', cls:''},
+    {t:'> ready on your go_', cls:'m'},
+  ], ()=>{ act.style.display='flex'; });
+}
+
+/* ---------------------------------------------------------------
+   SCREEN 4 — ENGAGE HOSTILES (firefight)
+--------------------------------------------------------------- */
+const ENGAGE_GOAL = 8;
+const MAX_CONCURRENT = 3;
+const arena = document.getElementById('arena');
+const dmgflash = document.getElementById('dmgflash');
+const killReadout = document.getElementById('killReadout');
+const SILHOUETTE = '<svg viewBox="0 0 60 64" aria-hidden="true"><g fill="currentColor"><circle cx="30" cy="15" r="9"/><path d="M9 64 C9 40 18 32 30 32 C42 32 51 40 51 64 Z"/><rect x="2" y="40" width="20" height="6" rx="2" transform="rotate(-12 12 43)"/></g></svg>';
+
+let engKills=0, engShots=0, engActive=0, engRunning=false, engSpawnTimer=null;
+
+function runEngage(){
+  // prep screen, wait for "WEAPONS FREE"
+  stopEngage();
+  engKills=0; engShots=0; engActive=0;
+  arena.querySelectorAll('.hostile,.hitmark').forEach(n=>n.remove());
+  arena.classList.remove('live');
+  killReadout.textContent = '0 / '+ENGAGE_GOAL;
+  document.getElementById('engActions').style.display='none';
+  document.getElementById('engStartActions').style.display='flex';
+}
+document.getElementById('engStartBtn').addEventListener('click',()=>{
+  document.getElementById('engStartActions').style.display='none';
+  startEngage();
+});
+function startEngage(){
+  engRunning=true; engKills=0; engShots=0; engActive=0;
+  arena.classList.add('live');
+  killReadout.textContent = '0 / '+ENGAGE_GOAL;
+  beep(330,.08,.05,'sawtooth');
+  scheduleSpawn();
+}
+function stopEngage(){
+  engRunning=false;
+  if(engSpawnTimer){ clearTimeout(engSpawnTimer); engSpawnTimer=null; }
+}
+function scheduleSpawn(){
+  if(!engRunning) return;
+  if(engActive < MAX_CONCURRENT) spawnHostile();
+  engSpawnTimer = setTimeout(scheduleSpawn, 430 + Math.random()*420);
+}
+function spawnHostile(){
+  engActive++;
+  const h=document.createElement('button');
+  h.className='hostile';
+  h.innerHTML=SILHOUETTE;
+  h.style.left=(9+Math.random()*82)+'%';
+  h.style.top=(16+Math.random()*64)+'%';
+  let alive=true;
+  const life=1250 + Math.random()*1000;
+  const esc=setTimeout(()=>{
+    if(!alive) return; alive=false; engActive--;
+    h.classList.add('escape'); setTimeout(()=>h.remove(),260);
+  }, life);
+  h.addEventListener('pointerdown', ev=>{
+    ev.stopPropagation(); ev.preventDefault();
+    if(!alive || !engRunning) return;
+    alive=false; clearTimeout(esc); engActive--;
+    engKills++; engShots++;
+    h.classList.add('down'); setTimeout(()=>h.remove(),420);
+    hitMarker(ev.clientX, ev.clientY);
+    flashDmg();
+    beep(180,.06,.05,'square'); beep(90,.09,.05,'sawtooth');
+    bumpReadout();
+    if(engKills>=ENGAGE_GOAL) endEngage();
+  });
+  arena.appendChild(h);
+}
+// shots that miss the targets (for accuracy flavor + a hit-marker spark)
+arena.addEventListener('pointerdown', ev=>{
+  if(!engRunning) return;
+  engShots++;
+  hitMarker(ev.clientX, ev.clientY, true);
+  beep(1500,.02,.02,'square');
+});
+function bumpReadout(){
+  killReadout.textContent = engKills+' / '+ENGAGE_GOAL;
+  killReadout.classList.add('bump');
+  setTimeout(()=>killReadout.classList.remove('bump'),120);
+}
+function hitMarker(cx,cy,miss){
+  const r=arena.getBoundingClientRect();
+  const m=document.createElement('div'); m.className='hitmark';
+  m.style.left=(cx-r.left)+'px'; m.style.top=(cy-r.top)+'px';
+  if(miss) m.style.opacity='.4';
+  arena.appendChild(m);
+  setTimeout(()=>m.remove(),360);
+}
+function flashDmg(){
+  dmgflash.classList.add('on');
+  requestAnimationFrame(()=>requestAnimationFrame(()=>dmgflash.classList.remove('on')));
+}
+function endEngage(){
+  stopEngage();
+  arena.classList.remove('live');
+  arena.querySelectorAll('.hostile').forEach(h=>{ h.classList.add('escape'); setTimeout(()=>h.remove(),260); });
+  engActive=0;
+  const acc = engShots ? Math.round(engKills/engShots*100) : 100;
+  document.getElementById('engStat').textContent = 'AREA CLEAR · '+engKills+' NEUTRALISED · ACC '+acc+'%';
+  document.getElementById('engActions').style.display='flex';
+  beep(660,.1,.05); setTimeout(()=>beep(880,.16,.05),120);
+}
+
+/* ---------------------------------------------------------------
+   SCREEN 5 — HOLD TO SECURE
+--------------------------------------------------------------- */
+const holdBtn=document.getElementById('holdBtn');
+const fill=document.getElementById('secureFill');
+const pct=document.getElementById('securePct');
+let secVal=0, holding=false, raf=null, lastT=0, secured=false;
+
+function renderSecure(){
+  fill.style.width = secVal.toFixed(1)+'%';
+  pct.textContent = Math.floor(secVal)+'%';
+}
+function step(t){
+  const dt=t-lastT; lastT=t;
+  secVal=Math.min(100, secVal + dt*0.085);   // ~1.2s of holding to fill
+  renderSecure();
+  if(Math.random()<.25) beep(900+Math.random()*300,.01,.02,'sine');
+  if(secVal>=100){ onSecured(); return; }
+  raf=requestAnimationFrame(step);
+}
+function startHold(e){ e.preventDefault(); if(secured||holding) return; holding=true; holdBtn.classList.add('holding'); holdBtn.textContent='⊕ BREACHING…'; lastT=performance.now(); raf=requestAnimationFrame(step); }
+function endHold(){ if(secured) return; holding=false; holdBtn.classList.remove('holding'); if(!secured) holdBtn.textContent='⊕ HOLD TO SECURE'; if(raf){cancelAnimationFrame(raf); raf=null;} }
+function onSecured(){
+  secured=true; holding=false; secVal=100; renderSecure();
+  if(raf){cancelAnimationFrame(raf); raf=null;}
+  holdBtn.classList.remove('holding'); holdBtn.classList.add('done');
+  holdBtn.textContent='✓ PACKAGE SECURED';
+  document.getElementById('secureActions').style.display='flex';
+  beep(990,.1,.05);
+}
+holdBtn.addEventListener('pointerdown',startHold);
+holdBtn.addEventListener('pointerup',endHold);
+holdBtn.addEventListener('pointerleave',endHold);
+holdBtn.addEventListener('pointercancel',endHold);
+
+/* ---------------------------------------------------------------
+   SCREEN 6 — EXTRACTION
+--------------------------------------------------------------- */
+let lzPicked=false;
+document.querySelectorAll('.lz').forEach(lz=>{
+  lz.addEventListener('click',()=>{
+    if(lzPicked) return; lzPicked=true;
+    document.querySelectorAll('.lz').forEach(x=>{ if(x!==lz) x.style.opacity=.25; });
+    lz.classList.add('sel');
+    const code=lz.dataset.lz;
+    document.getElementById('lzText').textContent='LZ '+code+' confirmed. Bird inbound — hold position.';
+    const heli=document.getElementById('heli'); heli.style.opacity='1';
+    heli.animate([{transform:'translate(-50%,0)'},{transform:'translate(-50%,140px)'}],{duration:1800,fill:'forwards',easing:'ease-in'});
+    beep(440,.08,.05);
+    const hint=document.getElementById('exHint'); let c=3;
+    hint.style.color='var(--accent)';
+    const iv=setInterval(()=>{ hint.textContent='EXTRACTING — '+c+'…'; beep(620,.05,.04); if(c--<=0){clearInterval(iv); go(7);} },800);
+  });
+});
+
+/* ---------------------------------------------------------------
+   SCREEN 7 — REVEAL
+--------------------------------------------------------------- */
+let revealed=false;
+function doReveal(){
+  document.getElementById('opname2').textContent = CONFIG.operatorName;
+  document.getElementById('valueBadge').textContent = CONFIG.voucherValue;
+  document.getElementById('codeVal').textContent = CONFIG.voucherCode;
+  document.getElementById('redeemBtn').href = CONFIG.redeemUrl;
+  document.getElementById('msg').textContent = CONFIG.personalMessage;
+  document.getElementById('signoff').textContent = CONFIG.signOff;
+  spawnFlares();
+  beep(523,.12,.05); setTimeout(()=>beep(659,.12,.05),130); setTimeout(()=>beep(784,.22,.06),260);
+}
+document.getElementById('copyBtn').addEventListener('click',async()=>{
+  const txt=CONFIG.voucherCode; let ok=false;
+  try{ await navigator.clipboard.writeText(txt); ok=true; }
+  catch(e){
+    const ta=document.createElement('textarea'); ta.value=txt; document.body.appendChild(ta);
+    ta.select(); try{ok=document.execCommand('copy');}catch(_){} document.body.removeChild(ta);
+  }
+  const c=document.getElementById('copied'); c.classList.add('show'); beep(880,.05,.05);
+  setTimeout(()=>c.classList.remove('show'),1600);
+});
+function spawnFlares(){
+  const wrap=document.getElementById('flares'); wrap.innerHTML='';
+  for(let i=0;i<70;i++){
+    const f=document.createElement('div'); f.className='flare';
+    f.style.left=Math.random()*100+'vw';
+    f.style.animationDuration=(1.6+Math.random()*2.2)+'s';
+    f.style.animationDelay=(Math.random()*.8)+'s';
+    f.style.height=(8+Math.random()*16)+'px';
+    if(Math.random()<.5) f.style.background='var(--text)', f.style.boxShadow='none';
+    wrap.appendChild(f);
+  }
+  setTimeout(()=>wrap.innerHTML='',5000);
+}
+
+/* ---------------------------------------------------------------
+   HELPERS / RESET
+--------------------------------------------------------------- */
+function hexA(hex,a){ const h=hex.replace('#',''); const n=parseInt(h.length===3?h.split('').map(x=>x+x).join(''):h,16);
+  return `rgba(${(n>>16)&255},${(n>>8)&255},${n&255},${a})`; }
+
+function resetOp(){
+  faction=null; secVal=0; secured=false; holding=false; lzPicked=false; renderSecure();
+  document.documentElement.style.setProperty('--accent','#b6ff45');
+  document.documentElement.style.setProperty('--accent-dim','rgba(182,255,69,.16)');
+  holdBtn.className='hold'; holdBtn.textContent='⊕ HOLD TO SECURE';
+  document.getElementById('secureActions').style.display='none';
+  document.querySelectorAll('.fac').forEach(c=>c.style.outline='none');
+  document.getElementById('facHint').textContent='awaiting selection…';
+  document.querySelectorAll('.lz').forEach(x=>{x.style.opacity='1';x.classList.remove('sel');});
+  document.getElementById('lzText').textContent='Tap a landing zone to signal the bird. Pick fast — you\'re not the only one on the island.';
+  document.getElementById('exHint').textContent='awaiting LZ selection…';
+  document.getElementById('exHint').style.color='var(--muted)';
+  document.getElementById('heli').style.opacity='0';
+  stopEngage();
+  arena.querySelectorAll('.hostile,.hitmark').forEach(n=>n.remove());
+  arena.classList.remove('live');
+  engKills=0; engShots=0; engActive=0;
+  killReadout.textContent='0 / '+ENGAGE_GOAL;
+  document.getElementById('engActions').style.display='none';
+  document.getElementById('engStartActions').style.display='flex';
+  runBoot();
+}
+
+/* INIT */
+document.getElementById('opname').textContent  = CONFIG.operatorName;
+document.getElementById('opname2').textContent = CONFIG.operatorName;
+paintPhases();
+runBoot();
+</script>
+
+<!--
+=================================================================
+  HOW TO HOST ON GITHUB PAGES (free):
+  1. Create a new repository (public). If you want it at the root of
+     your free github.io slot, name the repo:  YOURUSERNAME.github.io
+     Otherwise name it anything, e.g. "happy-bday-op".
+  2. Upload THIS file and make sure it's named exactly  index.html
+  3. Repo > Settings > Pages > Source: "Deploy from a branch",
+     Branch: main / root > Save.
+  4. Wait ~1 min. Your link:
+       https://YOURUSERNAME.github.io           (if repo = username.github.io)
+       https://YOURUSERNAME.github.io/REPONAME  (otherwise)
+  5. EDIT THE CONFIG BLOCK AT THE TOP before uploading: paste the real
+     Steam code, his name, and your message.
+=================================================================
+-->
+</body>
+</html>
